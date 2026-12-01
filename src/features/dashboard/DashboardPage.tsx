@@ -10,6 +10,7 @@ import { usePurchases } from '@/features/card-purchases/hooks'
 import { useCategories } from '@/features/categories/hooks'
 import { DueInvoices } from '@/features/invoices/DueInvoices'
 import { forBalance } from '@/features/recurring/projection'
+import { RemindersCard } from '@/features/recurring/RemindersCard'
 import { useRecurringProjection } from '@/features/recurring/use-projection'
 import { JourneyChips } from '@/features/journey/JourneyChips'
 import { TodayCard } from '@/features/journey/TodayCard'
@@ -229,6 +230,8 @@ export function DashboardPage() {
       <QuickActions hasCards={hasCards} />
 
       <SharedDebtBanner />
+
+      <RemindersCard />
 
       <TodayCard />
 

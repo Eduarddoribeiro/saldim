@@ -156,12 +156,12 @@ function LoadedForm({
   } = useForm<QuickEntryInput, unknown, QuickEntryValues>({
     resolver: zodResolver(quickEntrySchema(cardIds)),
     defaultValues: {
-      tipo: options.card ? 'despesa' : (options.tipo ?? 'despesa'),
-      valor: '',
+      tipo: options.preset?.tipo ?? (options.card ? 'despesa' : (options.tipo ?? 'despesa')),
+      valor: options.preset ? centsToInput(options.preset.valor) : '',
       data: now,
-      categoryId: '',
-      accountId: defaultAccount?.id ?? '',
-      descricao: '',
+      categoryId: options.preset?.categoryId ?? '',
+      accountId: options.preset?.accountId ?? defaultAccount?.id ?? '',
+      descricao: options.preset?.descricao ?? '',
       parcelas: '1',
       emCurso: false,
       parcelaInicial: '2',

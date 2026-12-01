@@ -74,8 +74,16 @@ export function SummaryTiles({
           icon={CalendarClock}
           label={`Faturas de ${monthName(next.month)}`}
           value={money(next.total)}
-          sub={next.pessoas.length > 0 ? `Sua parte ${money(next.meu)}` : 'Todos os cartões'}
-          ariaLabel={`Faturas de ${monthName(next.month)}: ${money(next.total)}. Ver os cartões`}
+          sub={
+            [
+              next.pessoas.length > 0 ? `Sua parte ${money(next.meu)}` : null,
+              // Fixos no cartão que ainda vão ser cobrados (a fatura do banco ainda não os tem)
+              next.previsto > 0 ? `inclui ${money(next.previsto)} previstos` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ') || 'Todos os cartões'
+          }
+          ariaLabel={`Faturas de ${monthName(next.month)}: ${money(next.total)}${next.previsto > 0 ? `, inclui ${money(next.previsto)} previstos` : ''}. Ver os cartões`}
         />
       )}
       {sobraFixa !== null &&

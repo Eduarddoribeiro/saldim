@@ -9,6 +9,15 @@ export type QuickEntryOptions = {
   card?: boolean
   /** Abre a transferência entre contas (ex.: guardar na reserva) em vez do lançamento */
   transfer?: TransferPreset
+  /** Abre já preenchido (ex.: registrar um fixo "só lembrar" que chegou ao dia) */
+  preset?: {
+    tipo: Tipo
+    /** Centavos */
+    valor: number
+    accountId: string
+    categoryId: string
+    descricao: string
+  }
 }
 
 /** Abre o lançamento rápido (o `+`); disponível em todas as páginas da app (AppShell). */

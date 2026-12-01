@@ -9,6 +9,7 @@ import type { Person, Reimbursement } from '@/features/people/people-api'
 import type { Transaction } from '@/features/transactions/transactions-api'
 import type { Transfer } from '@/lib/finance'
 import { addDays } from '@/lib/dates'
+import type { Recurring } from '@/features/recurring/recurring-api'
 import { renderApp } from '@/test/render-app'
 
 const store = vi.hoisted(() => ({
@@ -19,6 +20,7 @@ const store = vi.hoisted(() => ({
   people: [] as Person[],
   reimbursements: [] as Reimbursement[],
   invoices: [] as Invoice[],
+  recurring: [] as Recurring[],
 }))
 
 vi.mock('@/features/profile/profile-api', () => ({
@@ -40,6 +42,10 @@ vi.mock('@/features/transactions/transactions-api', () => ({
   // Gastos que se repetem (resumo no Início)
   listImportHistory: vi.fn(async () => store.transactions),
   listInvoiceItems: vi.fn(async () => store.transactions.filter((t) => t.fatura_id)),
+}))
+// Fixos no cartão ainda por cobrar (previstos nas próximas faturas)
+vi.mock('@/features/recurring/recurring-api', () => ({
+  listRecurring: vi.fn(async () => store.recurring),
 }))
 vi.mock('@/features/card-purchases/purchases-api', () => ({
   listPurchases: vi.fn(async () => [
@@ -159,6 +165,7 @@ beforeEach(() => {
   store.people = []
   store.reimbursements = []
   store.invoices = []
+  store.recurring = []
   store.transactions = [
     tx({ tipo: 'receita', category_id: 'sal', valor_centavos: 500000, data: '2026-10-05' }),
     tx({ category_id: 'casa', valor_centavos: 150000, data: '2026-10-06', descricao: 'Renda' }),
@@ -454,6 +461,90 @@ describe('início (dashboard)', () => {
     )
     expect(plain(link.textContent)).toContain('Sua parte R$ 300,00')
     expect(link).toHaveAttribute('href', '/faturas')
+  })
+
+  it('o bloco das faturas avisa quanto são fixos no cartão ainda por cobrar (previstos)', async () => {
+    store.accounts.push(visa())
+    // Fatura que vence a 05/11 com uma compra de 300,00; a Faculdade (dia 20, no Visa) ainda vai
+    // ser cobrada a 20/10 e cai nessa mesma fatura (fecha a 25)
+    store.invoices = [
+      {
+        id: 'f',
+        account_id: 'visa',
+        mes_referencia: '2026-11-01',
+        data_fechamento: '2026-10-25',
+        data_vencimento: '2026-11-05',
+      },
+    ]
+    store.transactions.push(
+      tx({
+        account_id: 'visa',
+        data: '2026-10-10',
+        fatura_id: 'f',
+        compra_id: 'c',
+        valor_centavos: 30000,
+      }),
+    )
+    store.recurring = [
+      {
+        id: 'r',
+        user_id: 'u',
+        account_id: 'visa',
+        category_id: 'alim',
+        tipo: 'despesa',
+        valor_centavos: 32457,
+        descricao: 'Faculdade',
+        frequencia: 'mensal',
+        dia: 20,
+        proxima_data: '2026-10-20',
+        ativa: true,
+        falha: null,
+        falha_data: null,
+        modo: 'automatico',
+        created_at: '',
+      },
+    ]
+    renderApp('/')
+    const link = await screen.findByRole('link', { name: /^Faturas de novembro:/ })
+    expect(plain(link.getAttribute('aria-label'))).toBe(
+      'Faturas de novembro: R$ 624,57, inclui R$ 324,57 previstos. Ver os cartões',
+    )
+    expect(plain(link.textContent)).toContain('inclui R$ 324,57 previstos')
+  })
+
+  it('"Só lembrar" que chegou ao dia aparece em "Para registrar" e abre o lançamento preenchido', async () => {
+    store.categories.push({ ...store.categories[0], id: 'ajuda', nome: 'Ajuda', tipo: 'receita' })
+    store.recurring = [
+      {
+        id: 'tio',
+        user_id: 'u',
+        account_id: 'banco',
+        category_id: 'ajuda',
+        tipo: 'receita',
+        valor_centavos: 25000,
+        descricao: 'Tio - Ajuda de custo',
+        frequencia: 'mensal',
+        dia: 1,
+        proxima_data: '2026-11-01',
+        ativa: true,
+        falha: null,
+        falha_data: null,
+        modo: 'lembrar',
+        created_at: '',
+      },
+    ]
+    renderApp('/')
+    const lista = await screen.findByRole('list', { name: 'Para registrar' })
+    expect(plain(lista.textContent)).toContain('Tio - Ajuda de custoEntrada de uns R$ 250,00')
+    await userEvent.click(
+      within(lista).getByRole('button', { name: 'Registrar Tio - Ajuda de custo' }),
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Novo lançamento' })
+    expect(within(dialog).getByRole('radio', { name: 'Receita' })).toBeChecked()
+    expect(within(dialog).getByRole('textbox', { name: 'Valor' })).toHaveValue('250,00')
+    expect(within(dialog).getByLabelText('Descrição (opcional)')).toHaveValue(
+      'Tio - Ajuda de custo',
+    )
   })
 
   it('pagar a mais dá crédito nos cartões, que soma ao limite disponível', async () => {
